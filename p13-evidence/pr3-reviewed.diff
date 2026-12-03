@@ -1,0 +1,80 @@
+diff --git a/src/App.ui.test.tsx b/src/App.ui.test.tsx
+index 9ed80f2..3935980 100644
+--- a/src/App.ui.test.tsx
++++ b/src/App.ui.test.tsx
+@@ -33,4 +33,15 @@ describe('UI: App behaviour (rendered in jsdom)', () => {
+     expect(screen.getByRole('status').textContent).toContain('No rooms match');
+     expect(checkButton().disabled).toBe(true);
+   });
++
++  it('U-2 shows the improved duration feedback in the result panel (#1, #2)', () => {
++    render(<App />);
++    fireEvent.change(screen.getByLabelText('Start time'), { target: { value: '900' } });
++    fireEvent.change(screen.getByLabelText('End time'), { target: { value: '1021' } });
++    fireEvent.click(checkButton());
++    const status = screen.getByRole('status').textContent ?? '';
++    expect(status).toContain('Unavailable');
++    expect(status).toContain('Too long: 121 min requested, the maximum is 120 min.');
++    expect(status).toContain('choose an end time of 1020 (17:00) or earlier');
++  });
+ });
+diff --git a/src/domain/availability.test.ts b/src/domain/availability.test.ts
+index 7afaa92..d7bdc87 100644
+--- a/src/domain/availability.test.ts
++++ b/src/domain/availability.test.ts
+@@ -45,6 +45,35 @@ describe('AC2: maximum duration 120 minutes', () => {
+   });
+ });
+ 
++describe('Regression #2: duration boundary and feedback (0 / 120 / 121 min)', () => {
++  // Local fixture: a room with no bookings, so only the duration rule can reject the request.
++  const freeRoom = () => makeRoom({ bookings: [] });
++
++  it('R2-1 rejects 121 min and explains the limit and the latest allowed end time', () => {
++    const result = checkAvailability(freeRoom(), NOW, 900, 1021);
++    expect(result.available).toBe(false);
++    expect(result.reason).toContain('121 min');
++    expect(result.reason).toContain('120 min');
++    expect(result.reason).toContain('1020 (17:00)');
++  });
++  it('R2-2 still accepts exactly 120 min with the normal success message', () => {
++    const result = checkAvailability(freeRoom(), NOW, 900, 1020);
++    expect(result.available).toBe(true);
++    expect(result.reason).toBe('Test Room is available from 900-1020 (15:00–17:00).');
++  });
++  it('R2-3 rejects 0 min with the interval message, not the duration message', () => {
++    const result = checkAvailability(freeRoom(), NOW, 900, 900);
++    expect(result.available).toBe(false);
++    expect(result.reason).toContain('Interval must satisfy');
++    expect(result.reason).not.toContain('Too long');
++  });
++  it('R2-4 keeps the rule order: a blocked room is reported as blocked even for 121 min', () => {
++    const result = checkAvailability(makeRoom({ blocked: true, bookings: [] }), NOW, 900, 1021);
++    expect(result.available).toBe(false);
++    expect(result.reason).toContain('blocked');
++  });
++});
++
+ describe('AC3: blocked room', () => {
+   it('AC3-1 rejects any request for a blocked room', () => {
+     expect(checkAvailability(makeRoom({ blocked: true, bookings: [] }), NOW, 900, 960).available).toBe(false);
+diff --git a/src/domain/availability.ts b/src/domain/availability.ts
+index 9dd581c..25e938c 100644
+--- a/src/domain/availability.ts
++++ b/src/domain/availability.ts
+@@ -35,9 +35,14 @@ export function checkAvailability(
+ 
+   const duration = end - start;
+   if (duration > MAX_DURATION) {
++    // Tell the user how to fix the request, not only that it is too long (issue #1).
++    const latestEnd = start + MAX_DURATION;
+     return {
+       available: false,
+-      reason: `Booking duration (${duration} min) exceeds the maximum of ${MAX_DURATION} minutes.`,
++      reason:
++        `Too long: ${duration} min requested, the maximum is ${MAX_DURATION} min. ` +
++        `For a start at ${start} (${minutesToHHMM(start)}), choose an end time of ` +
++        `${latestEnd} (${minutesToHHMM(latestEnd)}) or earlier.`,
+     };
+   }
+ 
