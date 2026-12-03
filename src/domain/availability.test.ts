@@ -55,6 +55,7 @@ describe('Regression #2: duration boundary and feedback (0 / 120 / 121 min)', ()
     expect(result.reason).toContain('121 min');
     expect(result.reason).toContain('120 min');
     expect(result.reason).toContain('1020 (17:00)');
+    expect(result.reason).toContain('start at 901 (15:01) or later'); // review: "or start later"
   });
   it('R2-2 still accepts exactly 120 min with the normal success message', () => {
     const result = checkAvailability(freeRoom(), NOW, 900, 1020);
@@ -73,6 +74,7 @@ describe('Regression #2: duration boundary and feedback (0 / 120 / 121 min)', ()
     expect(far.reason).toContain('1020 (17:00)');
     const late = checkAvailability(freeRoom(), NOW, 1300, 1440); // 140 min
     expect(late.reason).toContain('1420 (23:40)');
+    expect(late.reason).toContain('start at 1320 (22:00) or later');
   });
   it('R2-6 checks duration before overlaps: a too-long overlapping request reports "Too long" (AI review F2)', () => {
     const result = checkAvailability(makeRoom(), NOW, 590, 720); // 130 min, overlaps 600-660
