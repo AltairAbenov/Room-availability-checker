@@ -14,7 +14,8 @@ npm run build      # production build into dist/
 ## Tests and checks
 
 ```bash
-npx vitest run                    # all automated tests (unit, integration, UI)
+npm install                       # once, before the first run
+npm test                          # all automated tests (unit, integration, UI) = npx vitest run
 npx vitest run --reporter=verbose # the same, listing every test by name
 npm run typecheck                 # TypeScript check (tsc --noEmit)
 ```
@@ -51,3 +52,9 @@ Times are minutes after midnight (0–1440); the default current time is fixed a
 - Initial version: `a4-initial/` (copy of `src/` and config before Assignment #04)
 - Final version: `src/`
 - Recorded test runs: `a4-evidence/`
+
+## Team workflow (Practice #13)
+
+- `main` is the stable branch; changes go through a feature branch and a pull request.
+- Every pull request links its issue, shows the test output and needs an approving review from the teammate before merge (no self-approval).
+- Never commit secrets: `.env` files, keys and tokens are git-ignored; the app has no backend and needs none.

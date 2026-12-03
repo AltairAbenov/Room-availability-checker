@@ -21,3 +21,9 @@ dist-ssr
 *.sln
 *.sw?
 .env
+
+# test and coverage output
+coverage
+*.lcov
+test-results
+.env.*
