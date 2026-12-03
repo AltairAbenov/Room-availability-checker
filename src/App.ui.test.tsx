@@ -33,4 +33,16 @@ describe('UI: App behaviour (rendered in jsdom)', () => {
     expect(screen.getByRole('status').textContent).toContain('No rooms match');
     expect(checkButton().disabled).toBe(true);
   });
+
+  it('U-2 shows the improved duration feedback in the result panel (#1, #2)', () => {
+    render(<App />);
+    fireEvent.change(screen.getByLabelText('Start time'), { target: { value: '900' } });
+    fireEvent.change(screen.getByLabelText('End time'), { target: { value: '1021' } });
+    fireEvent.click(checkButton());
+    const status = screen.getByRole('status').textContent ?? '';
+    expect(status).toContain('Unavailable');
+    expect(status).toContain('Too long: 121 min requested, the maximum is 120 min.');
+    expect(status).toContain('choose an end time of 1020 (17:00) or earlier');
+    expect(status).toContain('or keep the end and start at 901 (15:01) or later');
+  });
 });

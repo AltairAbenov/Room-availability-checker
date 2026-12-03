@@ -35,9 +35,16 @@ export function checkAvailability(
 
   const duration = end - start;
   if (duration > MAX_DURATION) {
+    // Tell the user how to fix the request, not only that it is too long (issue #1).
+    const latestEnd = start + MAX_DURATION;
+    const earliestStart = end - MAX_DURATION;
     return {
       available: false,
-      reason: `Booking duration (${duration} min) exceeds the maximum of ${MAX_DURATION} minutes.`,
+      reason:
+        `Too long: ${duration} min requested, the maximum is ${MAX_DURATION} min. ` +
+        `For a start at ${start} (${minutesToHHMM(start)}), choose an end time of ` +
+        `${latestEnd} (${minutesToHHMM(latestEnd)}) or earlier, or keep the end and start at ` +
+        `${earliestStart} (${minutesToHHMM(earliestStart)}) or later.`,
     };
   }
 

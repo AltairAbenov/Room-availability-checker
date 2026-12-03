@@ -45,6 +45,58 @@ describe('AC2: maximum duration 120 minutes', () => {
   });
 });
 
+describe('Regression #2: duration boundary and feedback (0 / 120 / 121 min)', () => {
+  // Local fixture: a room with no bookings, so only the duration rule can reject the request.
+  const freeRoom = () => makeRoom({ bookings: [] });
+
+  it('R2-1 rejects 121 min and explains the limit and the latest allowed end time', () => {
+    const result = checkAvailability(freeRoom(), NOW, 900, 1021);
+    expect(result.available).toBe(false);
+    expect(result.reason).toContain('121 min');
+    expect(result.reason).toContain('120 min');
+    expect(result.reason).toContain('1020 (17:00)');
+    expect(result.reason).toContain('start at 901 (15:01) or later'); // review: "or start later"
+  });
+  it('R2-2 still accepts exactly 120 min with the normal success message', () => {
+    const result = checkAvailability(freeRoom(), NOW, 900, 1020);
+    expect(result.available).toBe(true);
+    expect(result.reason).toBe('Test Room is available from 900-1020 (15:00–17:00).');
+  });
+  it('R2-3 rejects 0 min with the interval message, not the duration message', () => {
+    const result = checkAvailability(freeRoom(), NOW, 900, 900);
+    expect(result.available).toBe(false);
+    expect(result.reason).toContain('Interval must satisfy');
+    expect(result.reason).not.toContain('Too long');
+  });
+  it('R2-5 computes the latest end from the start, not from the requested end (AI review F1)', () => {
+    const far = checkAvailability(freeRoom(), NOW, 900, 1100); // 200 min
+    expect(far.reason).toContain('200 min');
+    expect(far.reason).toContain('1020 (17:00)');
+    const late = checkAvailability(freeRoom(), NOW, 1300, 1440); // 140 min
+    expect(late.reason).toContain('1420 (23:40)');
+    expect(late.reason).toContain('start at 1320 (22:00) or later');
+  });
+  it('R2-6 checks duration before overlaps: a too-long overlapping request reports "Too long" (AI review F2)', () => {
+    const result = checkAvailability(makeRoom(), NOW, 590, 720); // 130 min, overlaps 600-660
+    expect(result.available).toBe(false);
+    expect(result.reason).toContain('Too long');
+    expect(result.reason).not.toContain('Overlaps');
+  });
+  it('R2-7 does not modify existing bookings when a request is too long (AI review F3)', () => {
+    const room = makeRoom();
+    const before = structuredClone(room.bookings);
+    const ref = room.bookings;
+    checkAvailability(room, NOW, 860, 981); // 121 min, no overlap
+    expect(room.bookings).toBe(ref);
+    expect(room.bookings).toEqual(before);
+  });
+  it('R2-4 keeps the rule order: a blocked room is reported as blocked even for 121 min', () => {
+    const result = checkAvailability(makeRoom({ blocked: true, bookings: [] }), NOW, 900, 1021);
+    expect(result.available).toBe(false);
+    expect(result.reason).toContain('blocked');
+  });
+});
+
 describe('AC3: blocked room', () => {
   it('AC3-1 rejects any request for a blocked room', () => {
     expect(checkAvailability(makeRoom({ blocked: true, bookings: [] }), NOW, 900, 960).available).toBe(false);
