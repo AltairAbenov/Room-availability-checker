@@ -45,6 +45,35 @@ describe('AC2: maximum duration 120 minutes', () => {
   });
 });
 
+describe('Regression #2: duration boundary and feedback (0 / 120 / 121 min)', () => {
+  // Local fixture: a room with no bookings, so only the duration rule can reject the request.
+  const freeRoom = () => makeRoom({ bookings: [] });
+
+  it('R2-1 rejects 121 min and explains the limit and the latest allowed end time', () => {
+    const result = checkAvailability(freeRoom(), NOW, 900, 1021);
+    expect(result.available).toBe(false);
+    expect(result.reason).toContain('121 min');
+    expect(result.reason).toContain('120 min');
+    expect(result.reason).toContain('1020 (17:00)');
+  });
+  it('R2-2 still accepts exactly 120 min with the normal success message', () => {
+    const result = checkAvailability(freeRoom(), NOW, 900, 1020);
+    expect(result.available).toBe(true);
+    expect(result.reason).toBe('Test Room is available from 900-1020 (15:00–17:00).');
+  });
+  it('R2-3 rejects 0 min with the interval message, not the duration message', () => {
+    const result = checkAvailability(freeRoom(), NOW, 900, 900);
+    expect(result.available).toBe(false);
+    expect(result.reason).toContain('Interval must satisfy');
+    expect(result.reason).not.toContain('Too long');
+  });
+  it('R2-4 keeps the rule order: a blocked room is reported as blocked even for 121 min', () => {
+    const result = checkAvailability(makeRoom({ blocked: true, bookings: [] }), NOW, 900, 1021);
+    expect(result.available).toBe(false);
+    expect(result.reason).toContain('blocked');
+  });
+});
+
 describe('AC3: blocked room', () => {
   it('AC3-1 rejects any request for a blocked room', () => {
     expect(checkAvailability(makeRoom({ blocked: true, bookings: [] }), NOW, 900, 960).available).toBe(false);
