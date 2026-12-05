@@ -1,12 +1,13 @@
-import { useState } from 'react';
-import { CalendarClock, DoorOpen } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { DoorOpen } from 'lucide-react';
 import { ROOMS } from '@/data/rooms';
 import { checkAvailability } from '@/domain/availability';
 import { filterRooms } from '@/domain/filters';
+import { DAY_MINUTES } from '@/domain/time';
 import RoomFilter from '@/components/RoomFilter';
 import BookingPanel from '@/components/BookingPanel';
 import RoomDetails from '@/components/RoomDetails';
-import type { AvailabilityResult, Equipment } from '@/types';
+import type { AvailabilityResult, Booking, Equipment } from '@/types';
 
 /** Owns the screen state and composes the panels; no booking or filter rules live here. */
 export default function App() {
@@ -25,8 +26,16 @@ export default function App() {
   const key = room ? [room.id, now, start, end].join('|') : '';
   const result = checked && checked.key === key ? checked.result : null;
 
+  // Preview of the typed slot for the timeline; shown only when it is a well-formed interval.
+  const s = Number(start);
+  const e = Number(end);
+  const requested: Booking | null =
+    start !== '' && end !== '' && Number.isFinite(s) && Number.isFinite(e) && s >= 0 && s < e && e <= DAY_MINUTES
+      ? { start: s, end: e }
+      : null;
+
   function toggleEquipment(item: Equipment) {
-    setEquipment((prev) => (prev.includes(item) ? prev.filter((e) => e !== item) : [...prev, item]));
+    setEquipment((prev) => (prev.includes(item) ? prev.filter((x) => x !== item) : [...prev, item]));
   }
 
   function handleCheck() {
@@ -35,63 +44,84 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-emerald-50 to-slate-100 px-4 py-8 sm:py-12">
+    <div className="min-h-screen px-4 py-8 sm:px-6 sm:py-12">
       <div className="mx-auto max-w-5xl">
-        <header className="mb-8 text-center sm:mb-12">
-          <div className="mb-3 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500 shadow-lg shadow-emerald-200">
-            <DoorOpen className="h-7 w-7 text-white" />
+        <header className="mb-8 flex items-center gap-4 sm:mb-10">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-door text-white">
+            <DoorOpen className="h-6 w-6" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-            Smart Campus Room Availability
-          </h1>
-          <p className="mt-2 text-sm text-slate-500 sm:text-base">
-            Find a room that fits your group, then check whether it is free for your time slot.
-          </p>
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-[1.75rem]">
+              Smart Campus Room Availability
+            </h1>
+            <p className="mt-0.5 text-sm text-ink-soft sm:text-base">
+              Find a room that fits your group, then check whether it is free for your time slot.
+            </p>
+          </div>
         </header>
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
-            <h2 className="mb-5 flex items-center gap-2 text-lg font-semibold text-slate-800">
-              <CalendarClock className="h-5 w-5 text-emerald-600" />
-              Check a room
-            </h2>
-
-            <RoomFilter
-              attendees={attendees}
-              onAttendeesChange={setAttendees}
-              equipment={equipment}
-              onToggleEquipment={toggleEquipment}
-              rooms={matching}
-              selectedId={room ? room.id : null}
-              onSelect={setRoomId}
-            />
-
-            <BookingPanel
-              now={now}
-              start={start}
-              end={end}
-              onNowChange={setNow}
-              onStartChange={setStart}
-              onEndChange={setEnd}
-              onCheck={handleCheck}
-              result={result}
-              disabled={!room}
-            />
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+          <section className="rounded-2xl border border-line bg-white px-6 py-6 shadow-plate sm:px-7">
+            <h2 className="sr-only">Check a room</h2>
+            <ol className="space-y-7">
+              <Step n={1} title="What do you need?">
+                <RoomFilter
+                  attendees={attendees}
+                  onAttendeesChange={setAttendees}
+                  equipment={equipment}
+                  onToggleEquipment={toggleEquipment}
+                  rooms={matching}
+                  selectedId={room ? room.id : null}
+                  onSelect={setRoomId}
+                />
+              </Step>
+              <Step n={2} title="When?">
+                <BookingPanel
+                  now={now}
+                  start={start}
+                  end={end}
+                  onNowChange={setNow}
+                  onStartChange={setStart}
+                  onEndChange={setEnd}
+                  onCheck={handleCheck}
+                  result={result}
+                  disabled={!room}
+                />
+              </Step>
+            </ol>
           </section>
 
-          {room ? (
-            <RoomDetails room={room} />
-          ) : (
-            <section className="flex items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white/60 p-6 text-center text-sm text-slate-500 sm:p-7">
-              No room selected — adjust the requirements to see matching rooms.
-            </section>
-          )}
+          <div className="lg:sticky lg:top-8">
+            {room ? (
+              <RoomDetails room={room} requested={requested} />
+            ) : (
+              <section className="flex min-h-[16rem] items-center justify-center rounded-2xl border border-dashed border-line bg-white/60 p-6 text-center text-sm text-ink-soft">
+                No room selected — adjust the requirements to see matching rooms.
+              </section>
+            )}
+          </div>
         </div>
 
-        <footer className="mt-8 text-center text-xs text-slate-400">
-          Fictional sample data only — no bookings are saved.
-        </footer>
+        <footer className="mt-10 text-xs text-ink-faint">Fictional sample data only — no bookings are saved.</footer>
       </div>
     </div>
+  );
+}
+
+/** One numbered step of the form: the steps really are done in this order. */
+function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
+  return (
+    <li className="grid grid-cols-[1.75rem_1fr] gap-x-3">
+      <span
+        aria-hidden
+        className="flex h-7 w-7 items-center justify-center rounded-full border border-line text-xs font-semibold text-ink-soft tabular"
+      >
+        {n}
+      </span>
+      <div>
+        <h3 className="mb-4 pt-0.5 text-base font-semibold text-ink">{title}</h3>
+        {children}
+      </div>
+    </li>
   );
 }

@@ -29,52 +29,46 @@ export default function BookingPanel({
   disabled = false,
 }: BookingPanelProps) {
   return (
-    <>
-      <div className="grid gap-4 sm:grid-cols-3">
+    <div>
+      <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
         <TimeField label="Current time" value={now} onChange={onNowChange} />
         <TimeField label="Start time" value={start} onChange={onStartChange} />
         <TimeField label="End time" value={end} onChange={onEndChange} />
       </div>
 
-      <p className="mt-3 text-xs text-slate-400">
-        All values are minutes since midnight (0–{DAY_MINUTES}).
-      </p>
+      <p className="mt-3 text-xs text-ink-faint">All values are minutes since midnight (0–{DAY_MINUTES}).</p>
 
       <button
         onClick={onCheck}
         disabled={disabled}
-        className="mt-6 w-full disabled:cursor-not-allowed disabled:opacity-50 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-semibold text-white shadow-md shadow-emerald-200 transition hover:bg-emerald-600 active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-emerald-300"
+        className="mt-6 w-full rounded-lg bg-door px-5 py-3 text-sm font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-door-dark active:scale-[0.985] disabled:cursor-not-allowed disabled:bg-ink-faint/50"
       >
         Check availability
       </button>
 
+      {/* key: a new check replays the entrance, so a repeated answer is still noticed. */}
       {result && (
         <div
+          key={`${result.available}-${result.reason}`}
           role="status"
-          className={`mt-6 rounded-xl border p-4 transition ${
-            result.available ? 'border-emerald-200 bg-emerald-50' : 'border-rose-200 bg-rose-50'
-          }`}
+          className={`mt-5 animate-reveal rounded-lg px-4 py-3.5 ${result.available ? 'bg-door-tint' : 'bg-clash-tint'}`}
         >
           <div className="flex items-start gap-3">
             {result.available ? (
-              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-door" />
             ) : (
-              <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
+              <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-clash" />
             )}
             <div>
-              <p
-                className={`text-sm font-bold ${
-                  result.available ? 'text-emerald-700' : 'text-rose-700'
-                }`}
-              >
+              <p className={`text-sm font-semibold ${result.available ? 'text-door-dark' : 'text-clash'}`}>
                 {result.available ? 'Available' : 'Unavailable'}
               </p>
-              <p className="mt-0.5 text-sm text-slate-600">{result.reason}</p>
+              <p className="mt-0.5 text-sm leading-relaxed text-ink-soft">{result.reason}</p>
             </div>
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }
 
@@ -88,22 +82,20 @@ function TimeField({ label, value, onChange }: TimeFieldProps) {
   const id = `time-${label.toLowerCase().replace(/\s+/g, '-')}`;
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-slate-700">
+      <label htmlFor={id} className="label whitespace-nowrap text-[13px] sm:text-sm">
         {label}
       </label>
-      <div className="relative">
-        <input
-          id={id}
-          type="number"
-          min={0}
-          max={DAY_MINUTES}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder={`0–${DAY_MINUTES}`}
-          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-800 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
-        />
-      </div>
-      <p className="mt-1 text-xs text-slate-400">
+      <input
+        id={id}
+        type="number"
+        min={0}
+        max={DAY_MINUTES}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={`0–${DAY_MINUTES}`}
+        className="field px-3 tabular"
+      />
+      <p className="mt-1.5 text-sm font-medium text-ink-faint tabular">
         {value === '' ? 'Empty' : minutesToHHMM(Number(value))}
       </p>
     </div>
